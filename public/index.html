@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>德州扑克 - 在线游戏</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="http://localhost:3002/socket.io/socket.io.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>德州扑克</h1>
+            <div id="connectionStatus" class="status">等待连接...</div>
+        </header>
+
+        <div id="loginScreen" class="screen">
+            <div class="login-box">
+                <h2>德州扑克</h2>
+                <div class="room-selection">
+                    <div class="tab-buttons">
+                        <button class="tab-btn active" data-tab="create">创建房间</button>
+                        <button class="tab-btn" data-tab="join">加入房间</button>
+                        <button class="tab-btn" data-tab="list">房间列表</button>
+                    </div>
+                    
+                    <div id="create-tab" class="tab-content active">
+                        <h3>创建房间</h3>
+                        <input type="text" id="playerName" placeholder="输入你的名字" maxlength="20">
+                        <div class="game-config">
+                            <h4>游戏设置</h4>
+                            <div class="config-item">
+                                <label for="initialChips">初始筹码:</label>
+                                <input type="number" id="initialChips" min="100" step="100" value="1000">
+                            </div>
+                            <div class="config-item">
+                                <label for="turnTimeLimit">思考时长(秒):</label>
+                                <input type="number" id="turnTimeLimit" min="10" step="5" value="30">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="unlimitedTime"> 不限制时长
+                                </label>
+                            </div>
+                        </div>
+                        <button id="createRoomBtn">创建房间</button>
+                    </div>
+                    
+                    <div id="join-tab" class="tab-content">
+                        <h3>加入房间</h3>
+                        <input type="text" id="joinPlayerName" placeholder="输入你的名字" maxlength="20">
+                        <div class="config-item">
+                            <label for="roomId">房间号:</label>
+                            <input type="text" id="roomId" placeholder="输入6位房间号" maxlength="6">
+                        </div>
+                        <button id="joinRoomBtn">加入房间</button>
+                    </div>
+                    
+                    <div id="list-tab" class="tab-content">
+                        <h3>可用房间</h3>
+                        <div id="roomsList" class="rooms-list">
+                            <p class="no-rooms">暂无可用房间</p>
+                        </div>
+                        <button id="refreshRoomsBtn">刷新列表</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="gameSettingsModal" class="modal hidden">
+            <div class="modal-content">
+                <h2>游戏设置</h2>
+                <div class="config-item">
+                    <label for="settingsInitialChips">初始筹码:</label>
+                    <input type="number" id="settingsInitialChips" min="100" step="100" value="1000">
+                </div>
+                <div class="config-item">
+                    <label for="settingsTurnTimeLimit">思考时长(秒):</label>
+                    <input type="number" id="settingsTurnTimeLimit" min="10" step="5" value="30">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="settingsUnlimitedTime"> 不限制时长
+                    </label>
+                </div>
+                <div class="modal-buttons">
+                    <button id="saveSettings">保存设置</button>
+                    <button id="closeSettings">取消</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="gameScreen" class="screen hidden">
+            <div class="game-header">
+                <div class="game-info">
+                    <div class="room-display">
+                        <span>房间号:</span>
+                        <span id="roomIdDisplay">--</span>
+                    </div>
+                    <div class="pot-display">
+                        <span>底池:</span>
+                        <span id="potAmount">0</span>
+                    </div>
+                    <div class="phase-display">
+                        <span>阶段:</span>
+                        <span id="currentPhase">等待开始</span>
+                    </div>
+                    <div class="current-player-display">
+                        <span>当前行动:</span>
+                        <span id="currentPlayerName">--</span>
+                    </div>
+                    <div class="timer-display">
+                        <span>时间:</span>
+                        <span id="timeLeft">--</span>
+                    </div>
+                </div>
+                <div class="header-buttons">
+                    <button id="rulesBtn" class="rules-btn">牌型规则</button>
+                    <div id="rulesTooltip" class="rules-tooltip hidden">
+                        <h3>德州扑克牌型大小规则</h3>
+                        <ul>
+                            <li>皇家同花顺 (Royal Flush): AKQJ10 同花色</li>
+                            <li>同花顺 (Straight Flush): 五张同花色顺子</li>
+                            <li>四条 (Four of a Kind): 四张一样</li>
+                            <li>葫芦 (Full House): 三张一样 + 一对</li>
+                            <li>同花 (Flush): 五张同花色</li>
+                            <li>顺子 (Straight): 五张连续数字</li>
+                            <li>三条 (Three of a Kind): 三张一样</li>
+                            <li>两对 (Two Pair): 两对不同的对子</li>
+                            <li>一对 (One Pair): 一对相同的牌</li>
+                            <li>高牌 (High Card): 啥都没有，比最大单张</li>
+                        </ul>
+                    </div>
+                    <button id="settingsBtn" class="settings-btn">游戏设置</button>
+                </div>
+            </div>
+
+            <div class="community-cards">
+                <h3>公共牌</h3>
+                <div id="communityCards" class="cards-container"></div>
+            </div>
+            
+            <div id="bestHandDisplay" class="best-hand-display">
+                <h4>最佳牌型</h4>
+                <p>等待发牌...</p>
+            </div>
+
+            <div class="players-container">
+                <div id="otherPlayers" class="other-players"></div>
+                <div id="myPlayer" class="my-player"></div>
+            </div>
+
+            <div class="game-controls">
+                <div id="actionButtons" class="action-buttons">
+                    <button class="action-btn fold" data-action="fold">弃牌</button>
+                    <button class="action-btn check" data-action="check">过牌</button>
+                    <button class="action-btn call" data-action="call">跟注</button>
+                    <button class="action-btn raise" data-action="raise">加注</button>
+                    <button class="action-btn allin" data-action="allin">全押</button>
+                </div>
+                <div id="raiseControls" class="raise-controls hidden">
+                    <input type="number" id="raiseAmount" min="0" step="10">
+                    <button id="confirmRaise">确认</button>
+                    <button id="cancelRaise">取消</button>
+                </div>
+                <button id="nextHandBtn" class="new-game-btn hidden">开始下一局</button>
+                <button id="startGameBtn" class="start-game-btn hidden">开始游戏</button>
+                
+                <!-- 确认开始下一局的提示 -->
+                <div id="nextGameConfirm" class="next-game-confirm hidden">
+                    <p>房主请求开始新一局游戏</p>
+                    <button id="confirmNextGame">确认</button>
+                    <button id="cancelNextGame">取消</button>
+                </div>
+            </div>
+
+            <div id="gameMessage" class="game-message"></div>
+            
+            <div id="chatArea" class="chat-area">
+                <div class="chat-header">
+                    <h3>聊天</h3>
+                </div>
+                <div id="chatMessages" class="chat-messages"></div>
+                <div class="chat-input-container">
+                    <input type="text" id="chatInput" placeholder="输入消息..." maxlength="100">
+                    <button id="sendChatBtn">发送</button>
+                </div>
+            </div>
+            
+            <div id="roomInfo" class="room-info">
+                <h3>房间信息</h3>
+                <div id="roomStatus"></div>
+                <div id="playerList"></div>
+            </div>
+        </div>
+
+        <div id="playersList" class="players-list">
+            <h3>在线玩家</h3>
+            <ul id="playersListContent"></ul>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>

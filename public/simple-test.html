@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简单测试页面</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f0f0f0;
+        }
+        .container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        h2 {
+            color: #555;
+            margin-top: 0;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            background-color: #007bff;
+            color: white;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+        }
+        #log {
+            height: 200px;
+            overflow-y: scroll;
+            border: 1px solid #ccc;
+            padding: 10px;
+            margin-top: 10px;
+            background-color: #f8f9fa;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .log-entry {
+            margin-bottom: 5px;
+        }
+        input {
+            padding: 8px;
+            margin: 5px 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+    </style>
+    <script src="http://localhost:3002/socket.io/socket.io.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>德州扑克 - 简单测试</h1>
+        
+        <div class="test-section">
+            <h2>1. Socket.io连接测试</h2>
+            <div id="connectionStatus" class="status info">正在连接...</div>
+        </div>
+        
+        <div class="test-section">
+            <h2>2. 创建房间测试</h2>
+            <input type="text" id="playerName" placeholder="输入你的名字" value="测试玩家">
+            <button id="createRoomBtn">创建房间</button>
+            <div id="createRoomStatus" class="status info">等待点击...</div>
+        </div>
+        
+        <div class="test-section">
+            <h2>3. 调试日志</h2>
+            <div id="log"></div>
+        </div>
+    </div>
+
+    <script>
+        // 日志功能
+        function log(message, type = 'info') {
+            const logDiv = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${type}`;
+            logEntry.innerHTML = `<strong>[${timestamp}]</strong> ${message}`;
+            logDiv.appendChild(logEntry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        // 连接状态显示
+        function updateConnectionStatus(status, isSuccess) {
+            const statusDiv = document.getElementById('connectionStatus');
+            statusDiv.className = `status ${isSuccess ? 'success' : 'error'}`;
+            statusDiv.textContent = `连接状态：${status}`;
+        }
+
+        // 创建房间状态显示
+        function updateCreateRoomStatus(status, isSuccess) {
+            const statusDiv = document.getElementById('createRoomStatus');
+            statusDiv.className = `status ${isSuccess ? 'success' : 'error'}`;
+            statusDiv.textContent = `创建房间：${status}`;
+        }
+
+        // 全局变量
+        let socket = null;
+
+        // 初始化
+        function init() {
+            log('初始化测试页面...');
+            
+            // 连接到Socket.io服务器
+            connectToServer();
+            
+            // 设置按钮事件
+            setupEventListeners();
+        }
+
+        // 连接到Socket.io服务器
+        function connectToServer() {
+            log('正在连接到Socket.io服务器...');
+            updateConnectionStatus('正在连接', false);
+            
+            try {
+                // 显示完整的连接信息
+                log('连接地址：http://localhost:3002');
+                
+                // 配置Socket.io连接选项
+                const socketOptions = {
+                    transports: ['polling', 'websocket'],
+                    timeout: 5000
+                };
+                
+                socket = io('http://localhost:3002', socketOptions);
+                
+                socket.on('connect', () => {
+                    log('成功连接到Socket.io服务器！', 'success');
+                    log(`连接ID：${socket.id}`);
+                    log(`连接状态：${socket.connected ? '已连接' : '已断开'}`);
+                    updateConnectionStatus('已连接', true);
+                });
+
+                socket.on('connect_error', (error) => {
+                    log(`连接失败：${error.message}`, 'error');
+                    log(`错误类型：${error.type}`);
+                    log(`Socket状态：${socket.connected ? '已连接' : '已断开'}`);
+                    updateConnectionStatus('连接失败', false);
+                    
+                    // 提供错误解决方案
+                    if (error.message.includes('xhr poll error')) {
+                        log('错误解决方案：检查服务器是否在运行，确保CORS配置正确', 'info');
+                    }
+                });
+
+                socket.on('disconnect', (reason) => {
+                    log(`与服务器断开连接，原因：${reason}`, 'error');
+                    updateConnectionStatus('已断开', false);
+                });
+
+                // 房间创建成功
+                socket.on('roomCreated', (data) => {
+                    log(`房间创建成功！房间号：${data.roomId}`, 'success');
+                    log(`创建者ID：${data.playerId}`);
+                    updateCreateRoomStatus(`成功！房间号：${data.roomId}`, true);
+                });
+
+                // 房间创建失败
+                socket.on('roomError', (data) => {
+                    log(`房间创建失败：${data.message}`, 'error');
+                    updateCreateRoomStatus(`失败：${data.message}`, false);
+                });
+                
+            } catch (error) {
+                log(`连接异常：${error.message}`, 'error');
+                log(`异常详情：${JSON.stringify(error)}`);
+                updateConnectionStatus('连接异常', false);
+            }
+        }
+
+        // 设置事件监听器
+        function setupEventListeners() {
+            log('设置事件监听器...');
+            
+            const createRoomBtn = document.getElementById('createRoomBtn');
+            if (createRoomBtn) {
+                createRoomBtn.addEventListener('click', () => {
+                    log('创建房间按钮被点击！');
+                    createRoom();
+                });
+            } else {
+                log('找不到创建房间按钮！', 'error');
+            }
+        }
+
+        // 创建房间
+        function createRoom() {
+            log('开始创建房间...');
+            updateCreateRoomStatus('正在创建...', false);
+            
+            const playerName = document.getElementById('playerName').value.trim();
+            log(`玩家名称：${playerName}`);
+            
+            if (!playerName) {
+                log('请输入玩家名称', 'error');
+                updateCreateRoomStatus('请输入玩家名称', false);
+                return;
+            }
+            
+            if (!socket) {
+                log('Socket连接未初始化！', 'error');
+                updateCreateRoomStatus('连接失败，请刷新页面重试', false);
+                return;
+            }
+            
+            if (!socket.connected) {
+                log('Socket连接已断开！', 'error');
+                updateCreateRoomStatus('连接已断开，请刷新页面重试', false);
+                return;
+            }
+            
+            const createRoomData = {
+                playerName: playerName,
+                initialChips: 1000,
+                turnTimeLimit: null
+            };
+            
+            log(`发送createRoom事件：${JSON.stringify(createRoomData)}`);
+            
+            try {
+                socket.emit('createRoom', createRoomData);
+                log('createRoom事件发送完成');
+            } catch (error) {
+                log(`发送事件异常：${error.message}`, 'error');
+                updateCreateRoomStatus(`发送失败：${error.message}`, false);
+            }
+        }
+
+        // 页面加载完成后初始化
+        window.addEventListener('DOMContentLoaded', () => {
+            init();
+        });
+    </script>
+</body>
+</html>

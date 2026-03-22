@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试过牌按钮禁用逻辑</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f0f0f0;
+        }
+        .test-case {
+            background-color: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .pass {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .fail {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <h1>测试过牌按钮禁用逻辑</h1>
+    
+    <div class="test-case">
+        <h2>测试用例1：2人对局翻前阶段，小盲不能过牌</h2>
+        <div>
+            <button id="checkBtn1" data-action="check">过牌</button>
+            <button id="callBtn1" data-action="call">跟注</button>
+            <button id="raiseBtn1" data-action="raise">加注</button>
+        </div>
+        <div id="result1" class="test-result"></div>
+    </div>
+    
+    <div class="test-case">
+        <h2>测试用例2：2人对局翻前阶段，大盲可以过牌</h2>
+        <div>
+            <button id="checkBtn2" data-action="check">过牌</button>
+            <button id="callBtn2" data-action="call">跟注</button>
+            <button id="raiseBtn2" data-action="raise">加注</button>
+        </div>
+        <div id="result2" class="test-result"></div>
+    </div>
+    
+    <div class="test-case">
+        <h2>测试用例3：翻牌阶段，当前有下注，不能过牌</h2>
+        <div>
+            <button id="checkBtn3" data-action="check">过牌</button>
+            <button id="callBtn3" data-action="call">跟注</button>
+            <button id="raiseBtn3" data-action="raise">加注</button>
+        </div>
+        <div id="result3" class="test-result"></div>
+    </div>
+    
+    <div class="test-case">
+        <h2>测试用例4：翻牌阶段，当前无下注，可以过牌</h2>
+        <div>
+            <button id="checkBtn4" data-action="check">过牌</button>
+            <button id="callBtn4" data-action="call">跟注</button>
+            <button id="raiseBtn4" data-action="raise">加注</button>
+        </div>
+        <div id="result4" class="test-result"></div>
+    </div>
+
+    <script>
+        // 模拟客户端的updateActionButtons方法
+        function updateActionButtons(testId, gameState, isMyTurn, myPlayer) {
+            const buttons = document.querySelectorAll(`#checkBtn${testId}, #callBtn${testId}, #raiseBtn${testId}`);
+            const resultDiv = document.getElementById(`result${testId}`);
+            
+            let testResult = [];
+            
+            buttons.forEach(btn => {
+                const action = btn.dataset.action;
+                let disabled = !isMyTurn || myPlayer.folded || myPlayer.allIn;
+                let disabledReason = '';
+                
+                if (!disabled) {
+                    switch (action) {
+                        case 'check':
+                            // 德州扑克规则：只有当前下注为0时才能过牌
+                            // 特殊规则：2人对局翻前阶段，小盲不能过牌
+                            const isHeadsUpPreflop = gameState.phase === 'preflop' && gameState.players.length === 2;
+                            const isSmallBlind = myPlayer.isSmallBlind;
+                            
+                            if (isHeadsUpPreflop && isSmallBlind) {
+                                disabled = true;
+                                disabledReason = '2人对局翻前阶段，小盲不能过牌';
+                            } else if (gameState.currentBet > 0 && myPlayer.currentBet < gameState.currentBet) {
+                                disabled = true;
+                                disabledReason = '当前已有下注，无法过牌';
+                            }
+                            break;
+                        case 'call':
+                            if (myPlayer.currentBet >= gameState.currentBet) {
+                                disabled = true;
+                                disabledReason = '当前下注金额已等于底池，无需跟注';
+                            }
+                            break;
+                        case 'raise':
+                            if (myPlayer.chips <= 0) {
+                                disabled = true;
+                                disabledReason = '筹码不足，无法加注';
+                            }
+                            break;
+                    }
+                }
+                
+                btn.disabled = disabled;
+                btn.title = disabledReason;
+                
+                if (action === 'check') {
+                    testResult.push(`${disabled ? '✗' : '✓'} 过牌按钮${disabled ? '已禁用' : '可用'}${disabled ? ` (原因: ${disabledReason})` : ''}`);
+                }
+            });
+            
+            resultDiv.innerHTML = testResult.join('<br>');
+            resultDiv.className = 'test-result ' + (testResult[0].startsWith('✓') ? 'pass' : 'fail');
+        }
+        
+        // 测试用例1：2人对局翻前阶段，小盲不能过牌
+        const gameState1 = {
+            phase: 'preflop',
+            currentBet: 20,
+            players: [
+                { id: 'player1', isSmallBlind: true, currentBet: 10, folded: false, allIn: false },
+                { id: 'player2', isSmallBlind: false, currentBet: 20, folded: false, allIn: false }
+            ]
+        };
+        updateActionButtons(1, gameState1, true, gameState1.players[0]);
+        
+        // 测试用例2：2人对局翻前阶段，大盲可以过牌
+        const gameState2 = {
+            phase: 'preflop',
+            currentBet: 10,
+            players: [
+                { id: 'player1', isSmallBlind: true, currentBet: 10, folded: false, allIn: false },
+                { id: 'player2', isSmallBlind: false, currentBet: 10, folded: false, allIn: false }
+            ]
+        };
+        updateActionButtons(2, gameState2, true, gameState2.players[1]);
+        
+        // 测试用例3：翻牌阶段，当前有下注，不能过牌
+        const gameState3 = {
+            phase: 'flop',
+            currentBet: 50,
+            players: [
+                { id: 'player1', isSmallBlind: true, currentBet: 20, folded: false, allIn: false },
+                { id: 'player2', isSmallBlind: false, currentBet: 50, folded: false, allIn: false }
+            ]
+        };
+        updateActionButtons(3, gameState3, true, gameState3.players[0]);
+        
+        // 测试用例4：翻牌阶段，当前无下注，可以过牌
+        const gameState4 = {
+            phase: 'flop',
+            currentBet: 0,
+            players: [
+                { id: 'player1', isSmallBlind: true, currentBet: 0, folded: false, allIn: false },
+                { id: 'player2', isSmallBlind: false, currentBet: 0, folded: false, allIn: false }
+            ]
+        };
+        updateActionButtons(4, gameState4, true, gameState4.players[0]);
+    </script>
+</body>
+</html>
