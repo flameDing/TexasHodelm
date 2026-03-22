@@ -20,8 +20,8 @@ class TexasHoldemClient {
   }
 
   connectToServer() {
-    // 连接到socket.io服务器
-    this.socket = io('http://localhost:3002');
+    // 使用相对路径连接Socket.IO服务器
+    this.socket = io();
     
     this.socket.on('connect', () => {
       console.log('连接到服务器');
@@ -31,6 +31,13 @@ class TexasHoldemClient {
     this.socket.on('disconnect', () => {
       console.log('与服务器断开连接');
       document.getElementById('connectionStatus').textContent = '已断开';
+    });
+    
+    // 添加连接错误处理
+    this.socket.on('connect_error', (error) => {
+      console.error('Socket.IO连接错误:', error);
+      document.getElementById('connectionStatus').textContent = '连接失败';
+      alert('无法连接到服务器，请检查网络设置或服务器状态');
     });
 
     this.socket.on('roomCreated', (data) => {

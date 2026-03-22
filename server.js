@@ -8,9 +8,12 @@ const server = http.createServer(app);
 // 配置Socket.io允许跨域连接
 const io = socketIo(server, {
   cors: {
-    origin: '*',
-    methods: ['GET', 'POST']
-  }
+    origin: "*",
+    methods: ["GET", "POST"],
+    allowedHeaders: ["*"],
+    credentials: true
+  },
+  transports: ["websocket", "polling"] // 显式指定传输方式
 });
 
 app.use(express.static('public'));
@@ -493,7 +496,8 @@ io.on('connection', (socket) => {
       if (room) {
         // 检查断开连接的玩家是否是当前玩家
         const isCurrentPlayer = room.game.currentPlayerIndex >= 0 && 
-                               room.game.players[room.game.currentPlayerIndex]?.id === socket.id;
+                               room.game.players[room.game.currentPlayerIndex] && 
+                               room.game.players[room.game.currentPlayerIndex].id === socket.id;
         
         room.removePlayer(socket.id);
         
